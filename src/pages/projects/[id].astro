@@ -1,0 +1,108 @@
+---
+import { getCollection, render } from 'astro:content'
+import Page from '../../layouts/Page.astro'
+import Arrow from '../../components/Arrow.astro'
+import ProjectMeta from '../../components/ProjectMeta.astro'
+import Artwork from '../../components/Artwork.astro'
+import TrainingReplay from '../../components/TrainingReplay.astro'
+import YelpfulComparison from '../../components/YelpfulComparison.astro'
+export async function getStaticPaths() {
+  const projects = (await getCollection('projects')).sort((a,b)=>a.data.order-b.data.order)
+  return projects.map((project,i)=>({
+    params: { id:project.data.urlSlug }, props:{project, next:projects[(i+1)%projects.length]}
+  }))
+}
+const {project, next} = Astro.props
+const {data,id} = project
+const checkMate = id === 'iosdecal'
+const demoAtTop = data.demo && (checkMate || id === 'vex' || !data.screenshots)
+const {Content} = await render(project)
+---
+<Page title={data.title} tagline={data.tagline} description={data.summary}>
+  <article class:list={['inner', 'story', { 'compact-intro': !!data.tagline }]}>
+    <a class="link" href="/projects/"><Arrow direction="left"/> All projects</a>
+    <h1>{data.title}</h1>
+    {data.tagline && <p class="tagline">{data.tagline}</p>}
+    <ProjectMeta dates={data.dates} context={data.context}/>
+    {data.collaborators.length > 0 && (
+      <p class="credits">
+        Built with {data.collaborators.map(({ name, url }, index, people) => (
+          <>
+            {index === 0 ? '' : index === people.length - 1 ? ' and ' : ', '}
+            {url ? <a href={url}>{name}</a> : <span>{name}</span>}
+          </>
+        ))}
+      </p>
+    )}
+    <p class="deck">{data.summary}</p>
+    {Array.isArray(data.repo) && (
+      <div class="repo repo-list" role="group" aria-label="GitHub repositories">
+        <span class="eyebrow">GitHub</span>
+        {data.repo.map(({label, url}) => (
+          <a class="link" href={url}>{label} <Arrow direction="up-right"/></a>
+        ))}
+      </div>
+    )}
+    {(typeof data.repo === 'string' || data.report || data.devpost || demoAtTop) && (
+      <div class="repo resources" role="group" aria-label="Project links">
+        {typeof data.repo === 'string' && <a class="link" href={data.repo}>{data.report || data.devpost ? 'GitHub' : 'View code on GitHub'} <Arrow direction="up-right"/></a>}
+        {data.devpost && <a class="link" href={data.devpost}>Devpost <Arrow direction="up-right"/></a>}
+        {data.report && <a class="link" href={data.report}>Full project report <Arrow direction="up-right"/></a>}
+        {demoAtTop && <a class="link" href={data.demo}>{data.demoLabel} <Arrow direction="up-right"/></a>}
+      </div>
+    )}
+    {data.yelpful ? <YelpfulComparison {...data.yelpful}/> : data.screenshots ? (
+      <div class:list={['screenshots', { phones: checkMate, plots: id === 'calhacks6' || id === 'gamma-ai', wide: id === 'calhacks5' }]}>
+        {checkMate && <p class="eyebrow">iOS development screenshots · November 2018</p>}
+        {data.screenshots.map(({src, width, height, alt, caption, video}) => (
+          <figure>
+            <a href={video?.url ?? src} class:list={{watch: !!video}} aria-label={video ? `Watch ${video.label}. ${alt}` : undefined}>
+              <img src={src} width={width} height={height} alt={alt} loading={id === 'calhacks5' ? 'lazy' : undefined}/>
+              {video && <span class="play" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2L14 8L4 14Z"/></svg></span>}
+            </a>
+            <figcaption>{caption}</figcaption>
+          </figure>
+        ))}
+      </div>
+    ) : data.replay ? <TrainingReplay {...data.replay}/> : data.featured && <Artwork id={id}/>}
+    {!demoAtTop && data.demo && <a class="link demo" href={data.demo}>{data.demoLabel} <Arrow direction="up-right"/></a>}
+    <div class="prose"><Content/></div>
+    <div class="more"><span class="eyebrow">Next project</span><a href={'/projects/'+next.data.urlSlug+'/'}>{next.data.title} <Arrow/></a></div>
+  </article>
+</Page>
+
+<style>
+  .resources { display: flex; flex-wrap: wrap; column-gap: 24px; }
+  .resources a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .story.compact-intro { margin-top: 24px; }
+  .compact-intro h1 { margin: 18px 0 4px; }
+  .tagline { margin-bottom: 18px; font-size: clamp(20px, 2vw, 25px); font-weight: 540; line-height: 1.3; letter-spacing: -.025em; color: var(--ink); text-wrap: balance; }
+  .compact-intro .deck { margin-top: 18px; margin-bottom: 22px; font-size: clamp(18px, 1.55vw, 20px); line-height: 1.55; }
+  .compact-intro .resources { margin-bottom: 14px; }
+  figure a.watch { position: relative; cursor: pointer; }
+  .play { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 36px; height: 36px; background: #111827d9; color: white; border-radius: 50%; border: 1px solid #ffffff99; }
+  .watch:is(:hover, :focus-visible) .play { background: var(--blue); }
+  @media (max-width: 640px) {
+    .resources { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; }
+  }
+  .screenshots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 22px; }
+  figure { margin: 0; display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 12px; }
+  figure a { display: grid; align-items: center; background: #eeefed; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; cursor: zoom-in; }
+  figure img { display: block; width: 100%; height: auto; }
+  .plots figure a { background: white; }
+  .screenshots.wide { grid-template-columns: minmax(0, 1fr); }
+  figcaption { font-size: 16px; line-height: 1.5; color: var(--text); }
+  .screenshots + .demo { margin-top: 10px; }
+  .phones {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px clamp(8px, 3vw, 26px);
+    padding: clamp(12px, 3vw, 26px) clamp(10px, 4vw, 44px) 16px;
+    border-radius: 12px;
+    background: #e9eef3;
+    text-align: center;
+  }
+  .phones p { grid-column: 1 / -1; font-size: clamp(10px, 2.5vw, 12px); }
+  .phones figure { row-gap: 10px; }
+  .phones figure a { border: none; border-radius: 6% / 3%; box-shadow: 0 3px 10px #16243921; }
+  .phones figcaption { font-size: clamp(12px, 3vw, 15px); font-weight: 550; }
+</style>

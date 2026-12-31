@@ -1,0 +1,55 @@
+---
+import { getCollection } from 'astro:content'
+import Page from '../layouts/Page.astro'
+import { profile } from '../profile'
+import Social from '../components/Social.astro'
+import Arrow from '../components/Arrow.astro'
+import Orbit from '../components/Orbit.astro'
+import Artwork from '../components/Artwork.astro'
+const work = (await getCollection('projects', ({data})=>data.featured)).sort((a,b)=>a.data.order-b.data.order)
+const roles = (await getCollection('experience')).sort((a,b)=>a.data.order-b.data.order)
+---
+<Page>
+  <section class="hero">
+    <div>
+      <p class="eyebrow role">{profile.role}</p>
+      <h1>{profile.name}<span>.</span></h1>
+      <p class="intro">{profile.intro}</p>
+      <Social/>
+    </div>
+    <Orbit/>
+  </section>
+  <section id="work">
+    <div class="section-head">
+      <h2>Selected work</h2>
+      <a href="/projects/" class="link">All projects <Arrow/></a>
+    </div>
+    <div class="cards">
+      {work.map(({id,data})=>
+        <a class="card" href={'/projects/'+data.urlSlug+'/'}>
+          <div class="picture"><Artwork id={id}/></div>
+          <h3>{data.title} <Arrow direction="up-right"/></h3>
+          {!data.tagline && <p class="eyebrow">{data.field}</p>}
+          <p>{data.tagline ?? data.summary}</p>
+        </a>
+      )}
+    </div>
+  </section>
+  <section class="split" id="experience">
+    <h2>Experience</h2>
+    <div>
+      {roles.map(({data})=>
+        <article>
+          <div class="row"><h3>{data.title}</h3><span class="dates">{data.dates}</span></div>
+          <strong>{data.context}</strong>
+          <p>{data.summary.replaceAll(' · ', '\u00a0· ')}</p>
+        </article>
+      )}
+      <a href={profile.linkedin} class="link">View full experience on LinkedIn <Arrow direction="up-right"/></a>
+    </div>
+  </section>
+  <section class="split" id="about">
+    <h2>About me</h2>
+    <div>{profile.about.map(p=><p>{p}</p>)}</div>
+  </section>
+</Page>
