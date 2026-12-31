@@ -1,0 +1,22 @@
+---
+import { getCollection } from 'astro:content'
+import Page from '../../layouts/Page.astro'
+import Arrow from '../../components/Arrow.astro'
+import ProjectMeta from '../../components/ProjectMeta.astro'
+const endYear = (dates: string) => Number(dates.split('–').at(-1))
+const projects = (await getCollection('projects')).sort((a,b)=>endYear(b.data.dates)-endYear(a.data.dates)||a.data.order-b.data.order)
+---
+<Page title="All projects" description="Projects in robotics, machine learning and software engineering by Mrunal Puram.">
+  <div class="inner">
+    <a class="link" href="/#work"><Arrow direction="left"/> Home</a>
+    <h1>All projects</h1>
+    {projects.map(({data})=>
+      <a class="project-row" href={'/projects/'+data.urlSlug+'/'}>
+        <h2>{data.title}</h2>
+        <Arrow/>
+        <p>{data.tagline ?? data.summary}</p>
+        <ProjectMeta dates={data.dates} context={data.context}/>
+      </a>
+    )}
+  </div>
+</Page>

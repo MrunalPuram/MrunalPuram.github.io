@@ -1,0 +1,39 @@
+---
+import '../styles/global.css'
+import { profile } from '../profile'
+import Social from '../components/Social.astro'
+interface Props { title?: string; tagline?: string; description?: string; noindex?: boolean }
+const {title, tagline, description = profile.intro, noindex = false} = Astro.props
+const heading = title && tagline
+  ? `${title} — ${tagline} | ${profile.name}`
+  : `${title ?? profile.name} — ${title ? profile.name : 'Software Engineer'}`
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>{heading}</title>
+    <meta name="description" content={description}/>
+    <meta property="og:title" content={heading}/>
+    <meta property="og:description" content={description}/>
+    <meta property="og:type" content="website"/>
+    {noindex
+      ? <meta name="robots" content="noindex"/>
+      : <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)}/>}
+    <link rel="icon" type="image/svg+xml" href="/mark.svg"/>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="wrap">
+      <a class="brand" href="/" aria-label="Mrunal Puram home"><img src="/mark.svg" width="52" height="40" alt=""/></a>
+      <nav aria-label="Main">
+        <a href="/#work">Work</a>
+        <a href="/#experience">Experience</a>
+        <a href="/#about">About</a>
+      </nav>
+    </header>
+    <main id="main" class="wrap"><slot /></main>
+    <footer class="wrap"><a href="/" class="signature">{profile.name}</a><Social/></footer>
+  </body>
+</html>

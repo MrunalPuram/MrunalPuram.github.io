@@ -1,0 +1,20 @@
+---
+interface Props {
+  dates: string
+  context: string
+}
+const { dates, context } = Astro.props
+const parts = [dates, ...context.split(' · ')]
+---
+<p class="eyebrow project-meta">
+  {parts.map((part, i) => (
+    <span>{i > 0 && <span class="separator"> · </span>}{part}</span>
+  ))}
+</p>
+
+<style>
+  /* Keep each label together and clip the separator when it starts a new line. */
+  .project-meta { display: flex; flex-wrap: wrap; column-gap: 3ch; overflow: clip; }
+  .project-meta > span { position: relative; }
+  .separator { position: absolute; right: 100%; width: 3ch; text-align: center; }
+</style>

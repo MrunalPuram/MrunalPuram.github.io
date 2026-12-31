@@ -1,0 +1,197 @@
+---
+import type { CollectionEntry } from 'astro:content'
+
+type Props = NonNullable<CollectionEntry<'projects'>['data']['yelpful']>
+const { bert, distilbert, shared, separate, feature } = Astro.props
+const examples = [40, 90, 240]
+const [low, high] = separate.splits
+const variants = [
+  {
+    method: shared, baseline: distilbert, model: 'DistilBERT',
+    branches: [
+      ['Short head', '≤ ' + shared.split + ' words'],
+      ['Long head', '> ' + shared.split + ' words'],
+    ],
+    route: (n: number) => n > shared.split ? 1 : 0,
+  },
+  {
+    method: separate, baseline: bert, model: 'BERT',
+    branches: [
+      ['BERT A', '≤ ' + low + ' words'],
+      ['BERT B', (low + 1) + '–' + high + ' words'],
+      ['BERT C', '> ' + high + ' words'],
+    ],
+    route: (n: number) => n <= low ? 0 : n <= high ? 1 : 2,
+  },
+  {
+    method: feature, baseline: bert, model: 'BERT',
+    branches: [['BERT', '768 values'], ['Word count', '1 value']],
+    route: () => -1, // Both inputs reach the same prediction layer.
+  },
+]
+const delta = (value: number) => value === 0 ? 'Accuracy stayed the same' :
+  'Accuracy ' + (value > 0 ? 'rose ' : 'fell ') + Math.abs(value).toFixed(1) + ' percentage points'
+---
+<section class="comparison" aria-label="Compare Yelpful architectures">
+  <div class="choices" role="radiogroup" aria-label="Architecture">
+    {variants.map(({method}, i) => (
+      <label>
+        <input type="radio" name="method" value={i} checked={i === 0} />
+        {method.label}
+      </label>
+    ))}
+  </div>
+  <div class="lengths" role="radiogroup" aria-label="Example review length">
+    <span>Example review</span>
+    {examples.map((n, i) => (
+      <label><input type="radio" name="words" value={i} checked={i === 1} />{n} words</label>
+    ))}
+  </div>
+  <div class="panels" aria-live="polite" aria-atomic="true">
+    {variants.map(({method, baseline, model, branches, route}, i) => (
+      <div class="panel">
+        <div class="drawing" aria-hidden="true">
+          {[false, true].map(vertical => {
+            // A vertical diagram keeps every node legible on small screens.
+            const joined = method === feature
+            const split = joined ? 1 : 2
+            const stages = [
+              [['Review', 'Text']],
+              joined ? branches : [[method === shared ? 'DistilBERT' : 'Word count', method === shared ? 'Shared' : 'Select model']],
+              joined ? [['Classifier', '769 inputs']] : branches,
+              [['Rating', '1–5 stars']],
+            ]
+            const axes = vertical ? [27, 113, 199, 285] : [54, 221, 427, 594]
+            const boxH = vertical ? 48 : 52
+            const boxW = (col: number) => vertical ? (col === split ? (branches.length === 2 ? 130 : 96) : 142) : [102,148,148,102][col]
+            const pos = (col: number, row: number) => {
+              const count = stages[col].length
+              const lane = row - (count - 1) / 2
+              return vertical
+                ? { x: 156 + lane * (count === 3 ? 106 : 148), y: axes[col] }
+                : { x: axes[col], y: 96 + lane * (count === 3 ? 64 : 82) }
+            }
+            const line = (from: number, row: number) => {
+              const a = pos(from, from === split ? row : 0)
+              const b = pos(from + 1, from + 1 === split ? row : 0)
+              const mid = (axes[from] + axes[from + 1])/2
+              if (vertical) return 'M'+a.x+' '+(a.y+boxH/2)+' C'+a.x+' '+mid+' '+b.x+' '+mid+' '+b.x+' '+(b.y-boxH/2-4)
+              return 'M'+(a.x+boxW(from)/2)+' '+a.y+' C'+mid+' '+a.y+' '+mid+' '+b.y+' '+(b.x-boxW(from+1)/2-4)+' '+b.y
+            }
+            const active = (row: number) => examples.map((n,k) => route(n) === row ? 'on-'+k : '').join(' ')
+            const marker = 'tip-'+i+'-'+Number(vertical)
+            return (
+              <svg class={vertical ? 'portrait' : 'wide'} viewBox={vertical ? '0 0 312 312' : '0 0 648 192'} focusable="false">
+                <defs>
+                  <marker id={marker} markerWidth="5" markerHeight="6" refX="4" refY="3" orient="auto">
+                    <path d="M0 0 5 3 0 6Z" fill="var(--blue)" />
+                  </marker>
+                </defs>
+                {[0,1,2].map(col => {
+                  const fork = col === split || col+1 === split
+                  return (fork ? branches : [null]).map((_, row) => (
+                    <path class:list={['wire', fork && !joined && 'option', fork && active(row)]}
+                      d={line(col,row)} marker-end={'url(#'+marker+')'} />
+                  ))
+                })}
+                {stages.map((stage,col) => stage.map(([title,sub],row) => {
+                  const {x,y} = pos(col,row)
+                  const w = boxW(col)
+                  const fork = col === split
+                  return (
+                    <g transform={'translate('+x+' '+y+')'} class:list={['node',fork && 'branch',fork && !joined && 'option',fork && active(row)]}>
+                      <rect x={-w/2} y={-boxH/2} width={w} height={boxH} rx="7"/>
+                      <text y="-3">{title}</text>
+                      {col === 0 || (joined && fork && row === 1) ?
+                        examples.map((n,k) => <text class={'sub example ex-'+k} y="14">{n} words</text>)
+                        : <text class="sub" y="14">{sub}</text>}
+                    </g>
+                  )
+                }))}
+              </svg>
+            )
+          })}
+        </div>
+        <div class="explanation">
+          {examples.map((n,k) => (
+            <span class={'example ex-'+k}>
+              <strong>{n} words → {route(n) === -1 ? '769 inputs' : branches[route(n)][0]}.</strong>{' '}
+            </span>
+          ))}
+          {method.description}
+        </div>
+        <table>
+          <caption>Overall results from our project report</caption>
+          <thead><tr><th scope="col">Model</th><th scope="col">Accuracy</th><th scope="col">Mean absolute<br/> error (stars)</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">{model} baseline</th><td>{baseline.accuracy.toFixed(1)}%</td><td>{baseline.mae.toFixed(3)}</td></tr>
+            <tr><th scope="row">{method.label}</th><td>{method.accuracy.toFixed(1)}%</td><td>{method.mae.toFixed(3)}</td></tr>
+          </tbody>
+        </table>
+        <p class="result">{delta(method.accuracy - baseline.accuracy)}. Average error {method.mae < baseline.mae ? 'fell' : 'rose'} by {Math.abs(method.mae - baseline.mae).toFixed(3)} stars.</p>
+      </div>
+    ))}
+  </div>
+</section>
+
+<style>
+  .comparison { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 22px 18px; }
+  .choices { display: grid; grid-template-columns: repeat(3,1fr); padding: 4px; background: #f1f2f5; border-radius: 10px; }
+  label { position: relative; display: grid; align-items: center; text-align: center; cursor: pointer; min-height: 44px; color: var(--text); font-size: 16px; font-weight: 590; border-radius: 7px; }
+  input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+  label:hover { background: #e4e9f5; }
+  label:has(:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; }
+  .choices label:has(:checked) { background: var(--ink); color: #fff; }
+  .lengths { display: flex; align-items: center; margin: 10px 0; gap: 6px; }
+  .lengths span { margin-right: auto; font-size: 15px; color: var(--text); }
+  .lengths label { padding-inline: 12px; font-size: 14px; }
+  .lengths label:has(:checked) { color: var(--blue); background: #edf2ff; box-shadow: inset 0 0 0 1px #9ab4fe; }
+  .drawing { background: radial-gradient(#dfe3ed .85px,transparent 1px) center / 14px 14px, #f8f9fc; border-radius: 9px; padding: 10px; }
+  svg { display: block; width: 100%; }
+  .portrait, .panel, .example { display: none; }
+  .choices:has([value="0"]:checked) ~ .panels .panel:nth-child(1),
+  .choices:has([value="1"]:checked) ~ .panels .panel:nth-child(2),
+  .choices:has([value="2"]:checked) ~ .panels .panel:nth-child(3) { display: block; }
+  .lengths:has([value="0"]:checked) ~ .panels .ex-0,
+  .lengths:has([value="1"]:checked) ~ .panels .ex-1,
+  .lengths:has([value="2"]:checked) ~ .panels .ex-2 { display: inline; }
+  .wire { fill: none; stroke: var(--blue); stroke-width: 2; }
+  rect { fill: white; stroke: #9aa7bf; }
+  text { font: 600 16px 'DM Sans',sans-serif; fill: var(--ink); text-anchor: middle; }
+  text.sub { font: 12px var(--mono); fill: var(--text); }
+  .branch rect { fill: var(--blue); stroke: var(--blue); }
+  .branch text { fill: white; }
+  .lengths:has([value="0"]:checked) ~ .panels .option:not(.on-0),
+  .lengths:has([value="1"]:checked) ~ .panels .option:not(.on-1),
+  .lengths:has([value="2"]:checked) ~ .panels .option:not(.on-2) {
+    &.wire { stroke: #a1abc0; stroke-width: 1.5; stroke-dasharray: 4 4; marker-end: none; }
+    & rect { fill: #f4f5f9; stroke: #bfc7d6; }
+    & text { fill: #505c71; }
+  }
+  .explanation { margin: 14px 0 18px; font-size: 16px; line-height: 1.5; color: var(--text); }
+  strong { color: var(--blue); font-weight: 650; }
+  table { border-collapse: collapse; width: 100%; font-size: 16px; font-variant-numeric: tabular-nums; text-align: right; }
+  caption { text-align: left; font-size: 14px; color: var(--text); }
+  th, td { padding: 9px 0; border-bottom: 1px solid #dee2ea; font-weight: 500; }
+  th:first-child { text-align: left; }
+  thead th { color: var(--text); font-size: 14px; }
+  br { display: none; }
+  tbody tr:last-child > * { color: var(--blue); font-weight: 650; }
+  .result { margin-top: 12px; font-size: 15px; font-weight: 550; }
+  @media(max-width: 680px) {
+    .comparison { padding: 12px; }
+    .wide { display: none; }
+    .portrait { display: block; max-width: 370px; margin: auto; }
+    .drawing { padding: 8px 3px; }
+    .choices label { font-size: 14px; padding: 6px; text-wrap: balance; }
+    .lengths { flex-wrap: wrap; justify-content: space-between; gap: 2px; }
+    .lengths span { width: 100%; text-align: center; font-size: 13px; }
+    .lengths label { padding-inline: 4px; flex: 1; font-size: 13px; }
+    .explanation, table, .result { font-size: 14px; }
+    thead th, caption { font-size: 13px; }
+    br { display: block; }
+    th:first-child { width: 41%; }
+    .portrait text { font-size: 15px; }
+    .portrait .sub { font-size: 11.5px; }
+  }
+</style>

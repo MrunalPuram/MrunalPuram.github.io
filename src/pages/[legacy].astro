@@ -1,0 +1,36 @@
+---
+export function getStaticPaths() {
+  const redirects = [
+    ['about', '/#about', 'About me'],
+    ['cv', '/#experience', 'Experience'],
+    ['resume', '/#experience', 'Experience'],
+    ['portfolio', '/projects/', 'All projects'],
+    ['sitemap', '/projects/', 'All projects'],
+  ]
+  return redirects.map(([legacy, target, label]) => ({
+    params: { legacy }, props: { target, label },
+  }))
+}
+
+const { target, label } = Astro.props
+const canonical = new URL(target, Astro.site)
+canonical.hash = ''
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>{label} | Mrunal Puram</title>
+    <meta name="description" content={`Continue to ${label} on Mrunal Puram’s portfolio.`}/>
+    <meta name="robots" content="noindex"/>
+    <link rel="canonical" href={canonical}/>
+    <meta http-equiv="refresh" content={`0;url=${target}`}/>
+  </head>
+  <body>
+    <main>
+      <h1>This page has moved</h1>
+      <a href={target}>Continue to {label}</a>
+    </main>
+  </body>
+</html>

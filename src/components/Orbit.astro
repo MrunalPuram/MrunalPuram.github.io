@@ -1,0 +1,28 @@
+---
+/* Vary the inclination of a family of ellipses around one shared center. */
+const curves = Array.from({ length: 81 }, (_, i) => {
+  const t = i / 80
+  return {
+    angle: -59 + 101*t,
+    rx: 193 - 48*Math.sin(t*Math.PI) + 8*t,
+    ry: 52 + 62*Math.sin(t*Math.PI)**2
+  }
+})
+---
+<svg class="orbit" viewBox="0 0 530 400" fill="none" aria-hidden="true">
+  <g stroke="#a8b4c9" stroke-width=".85">
+    <path d="M27 201H504M265 9v382" stroke-dasharray="2 5"/>
+    <circle cx="265" cy="200" r="173" stroke-dasharray="2 5"/>
+    <path d="M260 27h10M260 373h10M87 200h10m-5-5v10M433 200h10m-5-5v10"/>
+  </g>
+  <g stroke="#244fd0" stroke-width="1.08" transform="translate(265 200) rotate(-17)">
+    {curves.map(({angle,rx,ry})=><ellipse rx={rx.toFixed(1)} ry={ry.toFixed(1)} transform={'rotate('+angle.toFixed(1)+')'}/>)}
+  </g>
+  <g transform="translate(265 200) rotate(-25)">
+    <ellipse rx="258" ry="82" stroke="#616d88" stroke-width=".9" stroke-dasharray="3 5"/>
+    <path d="M-258 0a258 82 0 0 0 516 0" stroke="#e54d26" stroke-width="1.45"/>
+    <circle cx="202" cy="51" r="10" fill="#f35324"/>
+    <circle cx="-218" cy="-44" r="4.5" fill="#234dcc"/>
+  </g>
+  <path d="M77 80v14m-7-7h14M447 314v14m-7-7h14M458 35v8m-4-4h8M56 347v8m-4-4h8" stroke="#697891" stroke-width="1.2"/>
+</svg>
